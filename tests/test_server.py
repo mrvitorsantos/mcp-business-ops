@@ -1,3 +1,7 @@
+import asyncio
+import datetime
+import decimal
+
 import httpx
 import pytest
 
@@ -11,6 +15,9 @@ class FakeCursor:
 
     def fetchall(self):
         return self._rows
+
+    def fetchmany(self, size=None):
+        return self._rows if size is None else self._rows[:size]
 
     def fetchone(self):
         return self._rows[0] if self._rows else None
@@ -37,16 +44,28 @@ class FakeConnection:
         self.committed = True
 
 
-def test_get_conn_sets_read_only_flag(monkeypatch):
+def test_get_conn_sets_read_only_flag_and_timeouts(monkeypatch):
     class DummyConn:
         read_only = None
 
     dummy = DummyConn()
-    monkeypatch.setattr(database.psycopg.Connection, "connect", lambda dsn, row_factory=None: dummy)
+    captured = {}
+
+    def fake_connect(dsn, **kwargs):
+        captured["dsn"] = dsn
+        captured["kwargs"] = kwargs
+        return dummy
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@dbhost:5432/custom")
+    monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", "3500")
+    monkeypatch.setattr(database.psycopg.Connection, "connect", fake_connect)
 
     conn_ro = database.get_conn(read_only=True)
     assert conn_ro is dummy
     assert dummy.read_only is True
+    assert captured["dsn"] == "postgresql://u:p@dbhost:5432/custom"
+    assert captured["kwargs"]["connect_timeout"] == 5
+    assert captured["kwargs"]["options"] == "-c statement_timeout=3500"
 
     conn_rw = database.get_conn(read_only=False)
     assert conn_rw is dummy
@@ -219,3 +238,74 @@ def test_get_usd_to_brl_rate_http_error(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Erro HTTP ao consultar a API de câmbio"):
         server.get_usd_to_brl_rate()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"USDBRL": {"bid": "5.50"}},
+        {"USDBRL": {"bid": "nao-numerico", "create_date": "2026-12-28 20:00:00"}},
+        ["lista-inesperada"],
+    ],
+)
+def test_get_usd_to_brl_rate_invalid_payload(monkeypatch, payload):
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return payload
+
+    monkeypatch.setattr(server.httpx, "get", lambda url, timeout: FakeResponse())
+
+    with pytest.raises(RuntimeError, match="Resposta inválida"):
+        server.get_usd_to_brl_rate()
+
+
+def test_run_readonly_sql_respects_max_rows(monkeypatch):
+    monkeypatch.setenv("MAX_SQL_ROWS", "2")
+    conn = FakeConnection(responses=[[{"id": 1}, {"id": 2}, {"id": 3}]])
+    monkeypatch.setattr(server, "get_conn", lambda read_only=True: conn)
+
+    rows = server.run_readonly_sql("SELECT id FROM products")
+    assert rows == [{"id": 1}, {"id": 2}]
+
+
+def test_adjust_stock_zero_delta_skips_update(monkeypatch):
+    monkeypatch.setenv("ALLOW_WRITE_TOOLS", " true ")
+    conn = FakeConnection(
+        responses=[[{"sku": "NB-001", "name": 'Notebook Pro 14"', "stock_qty": 4}]]
+    )
+    monkeypatch.setattr(server, "get_conn", lambda read_only=True: conn)
+
+    result = server.adjust_stock("NB-001", 0)
+    assert result == {"sku": "NB-001", "name": 'Notebook Pro 14"', "stock_qty": 4}
+    assert len(conn.executed) == 1
+    assert conn.committed is False
+
+
+def test_fastmcp_serializes_decimal_and_datetime(monkeypatch):
+    conn = FakeConnection(
+        responses=[
+            [
+                {
+                    "sku": "NB-001",
+                    "unit_price": decimal.Decimal("5200.00"),
+                    "created_at": datetime.datetime(2026, 12, 28, 21, 0, 0),
+                }
+            ]
+        ]
+    )
+    monkeypatch.setattr(server, "get_conn", lambda read_only=True: conn)
+
+    result = asyncio.run(
+        server.mcp.call_tool("run_readonly_sql", {"sql": "SELECT * FROM orders"})
+    )
+    assert isinstance(result, tuple)
+    content, structured = result
+    assert isinstance(content, list)
+    assert isinstance(structured, dict)
+    assert len(content) == 1
+    assert structured["result"][0]["unit_price"] == "5200.00"
+    assert structured["result"][0]["created_at"] == "2026-12-28T21:00:00"

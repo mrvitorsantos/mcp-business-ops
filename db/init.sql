@@ -3,16 +3,16 @@ CREATE TABLE products (
     sku VARCHAR(20) UNIQUE NOT NULL,
     name VARCHAR(120) NOT NULL,
     stock_qty INT NOT NULL CHECK (stock_qty >= 0),
-    min_stock INT NOT NULL,
-    unit_price NUMERIC(10, 2) NOT NULL
+    min_stock INT NOT NULL CHECK (min_stock >= 0),
+    unit_price NUMERIC(10, 2) NOT NULL CHECK (unit_price >= 0)
 );
 
 CREATE TABLE orders (
     id SERIAL PRIMARY KEY,
     customer_name VARCHAR(120) NOT NULL,
-    product_id INT REFERENCES products(id),
-    quantity INT NOT NULL,
-    total_amount NUMERIC(10, 2) NOT NULL,
+    product_id INT NOT NULL REFERENCES products(id),
+    quantity INT NOT NULL CHECK (quantity > 0),
+    total_amount NUMERIC(10, 2) NOT NULL CHECK (total_amount >= 0),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

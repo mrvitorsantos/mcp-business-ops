@@ -9,6 +9,11 @@ from security import validate_readonly_sql
         "SELECT id, name FROM products WHERE stock_qty > 0;",
         "  select * from orders limit 5  ",
         "SELECT COUNT(*) FROM products",
+        "WITH low AS (SELECT * FROM products WHERE stock_qty < min_stock) SELECT * FROM low;",
+        "-- consulta analítica\nSELECT * FROM products",
+        "/* bloco */ SELECT * FROM orders",
+        "SELECT * FROM products WHERE name = 'item;especial'",
+        "SELECT 1; -- comentário final",
     ],
 )
 def test_valid_select_queries(query):
@@ -23,13 +28,17 @@ def test_valid_select_queries(query):
         "UPDATE products SET stock_qty = 0;",
         "INSERT INTO products (sku, name, stock_qty, min_stock, unit_price) VALUES ('X', 'Y', 1, 1, 1);",
         "TRUNCATE TABLE orders;",
+        "WITH d AS (DELETE FROM products RETURNING *) SELECT * FROM d;",
+        "SELECT * INTO temp_products FROM products;",
+        "SELECT * FROM products FOR UPDATE;",
         "",
         "   ",
+        None,
     ],
 )
 def test_invalid_non_select_queries(query):
     with pytest.raises(ValueError, match="Apenas consultas SELECT são permitidas"):
-        validate_readonly_sql(query)
+        validate_readonly_sql(query)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -38,6 +47,7 @@ def test_invalid_non_select_queries(query):
         "SELECT * FROM products; DROP TABLE products;",
         "SELECT 1; DELETE FROM orders;",
         "SELECT * FROM products; UPDATE products SET stock_qty = 999;",
+        "SELECT 1;;",
     ],
 )
 def test_stacked_queries_blocked(query):

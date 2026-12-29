@@ -1,8 +1,11 @@
 import os
 from typing import Literal, LiteralString, cast
 
+from dotenv import load_dotenv
 import httpx
 from mcp.server.fastmcp import FastMCP
+
+load_dotenv()
 
 from database import get_conn
 from logger import audit_log
@@ -15,7 +18,11 @@ mcp = FastMCP("business-ops-mcp", host=MCP_HOST, port=MCP_PORT)
 
 
 def is_write_allowed() -> bool:
-    return os.getenv("ALLOW_WRITE_TOOLS", "false").lower() == "true"
+    return os.getenv("ALLOW_WRITE_TOOLS", "false").strip().lower() == "true"
+
+
+def get_max_sql_rows() -> int:
+    return int(os.getenv("MAX_SQL_ROWS", "100"))
 
 
 @mcp.resource("db://schema")
@@ -38,7 +45,7 @@ def run_readonly_sql(sql: str) -> list[dict]:
     """Executa uma consulta SELECT segura (somente leitura) no banco operacional."""
     validate_readonly_sql(sql)
     with get_conn(read_only=True) as conn:
-        return conn.execute(cast(LiteralString, sql)).fetchall()
+        return conn.execute(cast(LiteralString, sql)).fetchmany(get_max_sql_rows())
 
 
 @mcp.tool()
@@ -64,6 +71,8 @@ def adjust_stock(sku: str, delta: int) -> dict:
         ).fetchone()
         if not current:
             raise ValueError(f"SKU '{sku}' não encontrado.")
+        if delta == 0:
+            return current
         new_qty = current["stock_qty"] + delta
         if new_qty < 0:
             raise ValueError(

@@ -1,6 +1,8 @@
 .git
 .gitignore
 .venv
+venv
+venv_linux
 .vscode
 __pycache__
 *.py[cod]
@@ -9,7 +11,6 @@ __pycache__
 .env.*
 !.env.example
 .pytest_cache
-test
+tests
 prd.md
 README.md
-git

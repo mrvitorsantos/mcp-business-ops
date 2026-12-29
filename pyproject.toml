@@ -2,11 +2,12 @@
 name = "mcp-business-ops"
 version = "0.1.0"
 description = "MCP server for business operations"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "mcp>=1.9,<2",
     "httpx",
     "psycopg[binary]",
+    "python-dotenv",
 ]
 
 [project.optional-dependencies]

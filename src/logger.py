@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import inspect
 import json
 import logging
@@ -7,8 +8,13 @@ import time
 from functools import wraps
 
 _stream = sys.stderr if os.getenv("MCP_TRANSPORT", "stdio") == "stdio" else sys.stdout
-logging.basicConfig(level=logging.INFO, format="%(message)s", stream=_stream)
 logger = logging.getLogger("mcp-ops")
+logger.setLevel(logging.INFO)
+logger.propagate = False
+if not logger.handlers:
+    _handler = logging.StreamHandler(_stream)
+    _handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(_handler)
 
 
 def _extract_args(func, args, kwargs) -> dict:
@@ -34,6 +40,7 @@ def audit_log(permission: str):
                 raise
             finally:
                 payload = {
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                     "event": "mcp_tool_call",
                     "tool": func.__name__,
                     "permission": permission,
@@ -42,7 +49,7 @@ def audit_log(permission: str):
                     "duration_ms": round((time.perf_counter() - start) * 1000, 2),
                     "error": error_msg,
                 }
-                logger.info(json.dumps(payload, ensure_ascii=False))
+                logger.info(json.dumps(payload, ensure_ascii=False, default=str))
 
         return wrapper
 

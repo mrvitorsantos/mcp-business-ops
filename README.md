@@ -37,7 +37,7 @@ flowchart LR
 2. **Controle de Escrita:**
    - Ferramentas de modificação de dados (`adjust_stock`) são desabilitadas por padrão (`ALLOW_WRITE_TOOLS=false`).
 3. **Auditoria Estruturada:**
-   - Todas as chamadas de ferramentas emitem logs em formato JSON no `stdout` contendo ferramenta, permissão, argumentos, status, latência (`duration_ms`) e erros.
+   - Todas as chamadas de ferramentas emitem logs em formato JSON contendo timestamp UTC, ferramenta, permissão, argumentos, status, latência (`duration_ms`) e erros (`stderr` no modo `stdio` para não interferir no protocolo JSON-RPC, e `stdout` nos modos HTTP/SSE).
 
 ---
 
@@ -90,8 +90,10 @@ Se preferir executar o servidor localmente para desenvolvimento:
 | Variável | Padrão | Descrição |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | `postgresql://mcp:mcp@localhost:5432/business_ops` | URL de conexão com o PostgreSQL |
+| `DB_STATEMENT_TIMEOUT_MS` | `5000` | Timeout máximo (ms) por consulta SQL no PostgreSQL |
+| `MAX_SQL_ROWS` | `100` | Limite máximo de linhas retornadas por `run_readonly_sql` |
 | `ALLOW_WRITE_TOOLS` | `false` | Habilita ou desabilita ferramentas de escrita (`adjust_stock`) |
-| `MCP_TRANSPORT` | `streamable-http` | Transporte MCP (`stdio`, `sse`, `streamable-http`) |
+| `MCP_TRANSPORT` | `stdio` (código) / `streamable-http` (Docker) | Transporte MCP (`stdio`, `sse`, `streamable-http`) |
 | `MCP_HOST` | `0.0.0.0` | Host do servidor MCP |
 | `MCP_PORT` | `8000` | Porta do servidor MCP |
 
