@@ -1,8 +1,12 @@
 import re
 
-_STRING_LITERAL_RE = re.compile(r"'(?:''|[^'])*'")
-_BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
-_LINE_COMMENT_RE = re.compile(r"--[^\n]*")
+_TOKEN_RE = re.compile(
+    r"'(?:''|[^'])*'"
+    r"|\$((?:[A-Za-z_][A-Za-z0-9_]*)?)\$.*?\$\1\$"
+    r"|/\*.*?\*/"
+    r"|--[^\n]*",
+    re.DOTALL,
+)
 _FORBIDDEN_KEYWORDS_RE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|COPY|CALL|DO|LOCK|MERGE)\b"
     r"|\bINTO\s+(?:TEMP(?:ORARY)?|UNLOGGED)?\s*\w+"
@@ -12,10 +16,13 @@ _FORBIDDEN_KEYWORDS_RE = re.compile(
 
 
 def _strip_comments_and_strings(sql: str) -> str:
-    without_strings = _STRING_LITERAL_RE.sub("''", sql)
-    without_block_comments = _BLOCK_COMMENT_RE.sub(" ", without_strings)
-    without_line_comments = _LINE_COMMENT_RE.sub(" ", without_block_comments)
-    return without_line_comments.strip()
+    def _replace(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token.startswith("'") or token.startswith("$"):
+            return "''"
+        return " "
+
+    return _TOKEN_RE.sub(_replace, sql).strip()
 
 
 def validate_readonly_sql(sql: str) -> None:

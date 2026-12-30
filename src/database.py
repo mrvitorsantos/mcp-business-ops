@@ -9,8 +9,23 @@ def get_database_url() -> str:
     return os.getenv("DATABASE_URL", DEFAULT_DATABASE_URL)
 
 
+def get_statement_timeout_ms() -> int:
+    raw = os.getenv("DB_STATEMENT_TIMEOUT_MS", "5000")
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(
+            f"DB_STATEMENT_TIMEOUT_MS inválido: {raw!r}. Use um inteiro positivo."
+        ) from exc
+    if value <= 0:
+        raise ValueError(
+            f"DB_STATEMENT_TIMEOUT_MS inválido: {value}. Use um inteiro positivo."
+        )
+    return value
+
+
 def get_conn(read_only: bool = True) -> psycopg.Connection[DictRow]:
-    statement_timeout_ms = int(os.getenv("DB_STATEMENT_TIMEOUT_MS", "5000"))
+    statement_timeout_ms = get_statement_timeout_ms()
     conn = psycopg.Connection[DictRow].connect(
         get_database_url(),
         row_factory=dict_row,

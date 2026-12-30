@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mcp
+          POSTGRES_PASSWORD: mcp
+          POSTGRES_DB: business_ops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U mcp -d business_ops"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Initialize PostgreSQL schema
+        env:
+          DATABASE_URL: postgresql://mcp:mcp@localhost:5432/business_ops
+        run: |
+          python -c "import os, pathlib, psycopg; conn = psycopg.connect(os.environ['DATABASE_URL'], autocommit=True); conn.execute(pathlib.Path('db/init.sql').read_text(encoding='utf-8')); conn.close()"
+
+      - name: Run unit and integration tests
+        env:
+          DATABASE_URL: postgresql://mcp:mcp@localhost:5432/business_ops
+          RUN_INTEGRATION_TESTS: "1"
+        run: pytest -v

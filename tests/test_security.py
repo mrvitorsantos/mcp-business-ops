@@ -14,6 +14,9 @@ from security import validate_readonly_sql
         "/* bloco */ SELECT * FROM orders",
         "SELECT * FROM products WHERE name = 'item;especial'",
         "SELECT 1; -- comentário final",
+        "-- comentário com ' aspas soltas\nSELECT * FROM products",
+        "SELECT $$texto;com;ponto_e_virgula$$ AS note;",
+        "SELECT $tag$DELETE FROM products$tag$ AS literal;",
     ],
 )
 def test_valid_select_queries(query):
@@ -31,6 +34,7 @@ def test_valid_select_queries(query):
         "WITH d AS (DELETE FROM products RETURNING *) SELECT * FROM d;",
         "SELECT * INTO temp_products FROM products;",
         "SELECT * FROM products FOR UPDATE;",
+        "DO $$ BEGIN DELETE FROM products; END $$;",
         "",
         "   ",
         None,

@@ -272,6 +272,20 @@ def test_run_readonly_sql_respects_max_rows(monkeypatch):
     assert rows == [{"id": 1}, {"id": 2}]
 
 
+@pytest.mark.parametrize("bad_value", ["0", "-5", "abc"])
+def test_invalid_max_sql_rows_raises_value_error(monkeypatch, bad_value):
+    monkeypatch.setenv("MAX_SQL_ROWS", bad_value)
+    with pytest.raises(ValueError, match="MAX_SQL_ROWS inválido"):
+        server.get_max_sql_rows()
+
+
+@pytest.mark.parametrize("bad_value", ["0", "-100", "abc"])
+def test_invalid_statement_timeout_raises_value_error(monkeypatch, bad_value):
+    monkeypatch.setenv("DB_STATEMENT_TIMEOUT_MS", bad_value)
+    with pytest.raises(ValueError, match="DB_STATEMENT_TIMEOUT_MS inválido"):
+        database.get_statement_timeout_ms()
+
+
 def test_adjust_stock_zero_delta_skips_update(monkeypatch):
     monkeypatch.setenv("ALLOW_WRITE_TOOLS", " true ")
     conn = FakeConnection(

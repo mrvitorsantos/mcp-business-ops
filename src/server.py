@@ -11,8 +11,19 @@ from database import get_conn
 from logger import audit_log
 from security import validate_readonly_sql
 
+def _get_positive_int_env(name: str, default: int) -> int:
+    raw = os.getenv(name, str(default))
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} inválido: {raw!r}. Use um inteiro positivo.") from exc
+    if value <= 0:
+        raise ValueError(f"{name} inválido: {value}. Use um inteiro positivo.")
+    return value
+
+
 MCP_HOST = os.getenv("MCP_HOST", "127.0.0.1")
-MCP_PORT = int(os.getenv("MCP_PORT", "8000"))
+MCP_PORT = _get_positive_int_env("MCP_PORT", 8000)
 
 mcp = FastMCP("business-ops-mcp", host=MCP_HOST, port=MCP_PORT)
 
@@ -22,7 +33,7 @@ def is_write_allowed() -> bool:
 
 
 def get_max_sql_rows() -> int:
-    return int(os.getenv("MAX_SQL_ROWS", "100"))
+    return _get_positive_int_env("MAX_SQL_ROWS", 100)
 
 
 @mcp.resource("db://schema")
